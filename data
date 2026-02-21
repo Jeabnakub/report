@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบแสดงข้อมูลสรุปรายงานการปฏิบัติงาน</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+        * { font-family: 'Sarabun', sans-serif; }
+        .gradient-header { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #60a5fa 100%); }
+        .card-shadow { box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15); }
+        .stat-card { transition: all 0.3s ease; }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 8px 30px rgba(59, 130, 246, 0.25); }
+        .pulse-dot { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading-shimmer {
+            background: linear-gradient(90deg, #f0f9ff 25%, #e0f2fe 50%, #f0f9ff 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        .btn-fetch {
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            transition: all 0.3s ease;
+        }
+        .btn-fetch:hover {
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+            transform: scale(1.02);
+        }
+        .table-container::-webkit-scrollbar { height: 8px; }
+        .table-container::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .table-container::-webkit-scrollbar-thumb { background: #93c5fd; border-radius: 10px; }
+        .table-container::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+    </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-blue-50 via-white to-sky-50">
+  <div class="h-full overflow-auto"><!-- Header -->
+   <header class="gradient-header text-white py-4 px-4 md:py-6 md:px-8 shadow-xl">
+    <div class="max-w-7xl mx-auto">
+     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+       <h1 id="system-title" class="text-xl md:text-2xl lg:text-3xl font-bold tracking-wide">ระบบแสดงข้อมูลสรุปรายงานการปฏิบัติงาน</h1>
+       <p id="department-name" class="text-blue-100 text-sm md:text-base mt-1">กลุ่มงาน พิจารณาอนุญาต 2</p>
+      </div>
+      <div class="flex items-center gap-3">
+       <div class="flex items-center gap-2 bg-white/20 rounded-full px-3 py-1.5 md:px-4 md:py-2"><span class="pulse-dot w-2 h-2 md:w-3 md:h-3 bg-green-400 rounded-full"></span> <span class="text-xs md:text-sm">ระบบพร้อมใช้งาน</span>
+       </div>
+      </div>
+     </div>
+    </div>
+   </header>
+   <main class="max-w-7xl mx-auto px-4 py-6 md:px-6 md:py-8"><!-- Last Update Info -->
+    <div class="bg-white rounded-2xl p-4 md:p-6 card-shadow mb-6 md:mb-8 border-l-4 border-emerald-500">
+     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+       <p class="text-gray-500 text-xs md:text-sm">ข้อมูลวันที่</p>
+       <p id="lastUpdate" class="text-lg md:text-xl font-bold text-emerald-600 mt-1">-</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs md:text-sm">
+       <span class="pulse-dot w-2 h-2 md:w-3 md:h-3 bg-emerald-400 rounded-full"></span> <span id="countdownTimer" class="text-gray-600 font-semibold">อัปเดตถัดไปใน 60 วินาที</span>
+      </div>
+     </div>
+    </div><!-- Chart Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6 md:mb-8">
+     <div class="bg-white rounded-2xl p-4 md:p-6 card-shadow">
+      <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
+       <svg class="w-5 h-5 md:w-6 md:h-6 text-emerald-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+       </svg> กราฟแสดงสถานะการทำงาน (คอลัมน์ H)</h3>
+      <div class="h-64 md:h-80">
+       <canvas id="statusChart"></canvas>
+      </div>
+     </div>
+     <div class="bg-white rounded-2xl p-4 md:p-6 card-shadow">
+      <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
+       <svg class="w-5 h-5 md:w-6 md:h-6 text-emerald-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+       </svg> กราฟแท่งแสดงจำนวนตามสถานะ</h3>
+      <div class="h-64 md:h-80">
+       <canvas id="barChart"></canvas>
+      </div>
+     </div>
+    </div><!-- Status Table -->
+    <div class="bg-white rounded-2xl p-4 md:p-6 card-shadow mb-6 md:mb-8">
+     <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
+      <svg class="w-5 h-5 md:w-6 md:h-6 text-blue-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+      </svg> ตารางสรุปสถานะการทำงาน</h3>
+     <div class="table-container overflow-x-auto">
+      <table class="w-full text-sm">
+       <thead>
+        <tr class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white">
+         <th class="px-3 py-3 md:px-6 md:py-4 text-left rounded-tl-xl text-xs md:text-sm">สถานะ</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center text-xs md:text-sm">กลุ่มที่ 1</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center text-xs md:text-sm">กลุ่มที่ 2</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center text-xs md:text-sm">กลุ่มที่ 3</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center text-xs md:text-sm">กลุ่มที่ 4</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center text-xs md:text-sm">รวม</th>
+         <th class="px-3 py-3 md:px-6 md:py-4 text-center rounded-tr-xl text-xs md:text-sm">การคิด %</th>
+        </tr>
+       </thead>
+       <tbody id="statusTableBody">
+        <tr class="border-b border-gray-100">
+         <td colspan="6" class="px-6 py-8 text-center text-gray-400">
+          <div class="flex flex-col items-center gap-2">
+           <svg class="w-10 h-10 md:w-12 md:h-12 text-gray-300" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+           </svg><span class="text-sm md:text-base">กรุณาดึงข้อมูลเพื่อแสดงตาราง</span>
+          </div></td>
+        </tr>
+       </tbody>
+      </table>
+     </div>
+    </div><!-- Footer -->
+    <footer class="text-center text-gray-400 text-xs md:text-sm py-4 md:py-6">
+     <p>© 2024 ระบบแสดงข้อมูลสรุปรายงานการปฏิบัติงาน - กลุ่มงาน พิจารณาอนุญาต 2</p>
+    </footer>
+   </main>
+  </div>
+  <script>
+        const defaultConfig = {
+            system_title: 'ระบบแสดงข้อมูลสรุปรายงานการปฏิบัติงาน',
+            department_name: 'กลุ่มงาน พิจารณาอนุญาต 2',
+            primary_color: '#2563eb',
+            secondary_color: '#f0f9ff',
+            text_color: '#1e40af',
+            accent_color: '#3b82f6',
+            surface_color: '#ffffff'
+        };
+
+        let statusChart = null;
+        let barChart = null;
+        
+        const sheetData = {
+            1: { rows: [], count: 0, loaded: false },
+            2: { rows: [], count: 0, loaded: false },
+            3: { rows: [], count: 0, loaded: false },
+            4: { rows: [], count: 0, loaded: false }
+        };
+
+        const statusList = [
+            'แก้ไขได้เองพร้อมปิดเคส',
+            'แจ้งคำตอบของ OS ให้นายจ้างทราบพร้อมปิดเคส',
+            'ปิดเคส',
+            'ผู้ยื่นแจ้งยกเลิก Case',
+            'รอเอกสารเพิ่มเติม',
+            'รอเอกสารเพิ่มเติม/สอบถามข้อมูลผู้ยื่น',
+            'ส่งต่อกลุ่มงานพัฒนาระบบ',
+            'ส่งต่อกลุ่มงานพิจารณา 1',
+            'ส่งต่อกลุ่มงานมติ ครม',
+            'ส่งต่อฝ่ายทะเบียนเพื่อตรวจสอบข้อมูล',
+            'ส่งต่อ OS เพื่อแก้ไข'
+        ];
+
+        const sheetUrls = {
+            1: 'https://docs.google.com/spreadsheets/d/1q-o7whEQigTd0vqxlkyvMqaegJxSNsxr2kODkVxMAgY/gviz/tq?tqx=out:json',
+            2: 'https://docs.google.com/spreadsheets/d/10uC8BrS_yhZAnTdqetp2bL836zAJSSsc7EnE_ZjOp_c/gviz/tq?tqx=out:json&gid=1737121941',
+            3: 'https://docs.google.com/spreadsheets/d/1Z0PJU1kEjistgGxqtan1XyqkSm1sPv9UokcXTStY1Sc/gviz/tq?tqx=out:json',
+            4: 'https://docs.google.com/spreadsheets/d/1WGAA-1j9VsgMpYXDwEpRbY9IwmeCmNTZia6kxPgyfDU/gviz/tq?tqx=out:json&gid=1358218830'
+        };
+
+        function formatThaiDateTime(date) {
+            const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+                          'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            
+            const dateNum = date.getDate();
+            const month = months[date.getMonth()];
+            const year = date.getFullYear() + 543;
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            
+            return `${dateNum} ${month} ${year} เวลา ${hours}:${minutes}:${seconds}`;
+        }
+
+        let countdownInterval = null;
+        let nextUpdateTime = 60;
+
+        function startCountdown() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            nextUpdateTime = 60;
+            updateCountdownDisplay();
+            countdownInterval = setInterval(() => {
+                nextUpdateTime--;
+                updateCountdownDisplay();
+                if (nextUpdateTime <= 0) {
+                    clearInterval(countdownInterval);
+                }
+            }, 1000);
+        }
+
+        function updateCountdownDisplay() {
+            const element = document.getElementById('countdownTimer');
+            if (element) {
+                element.textContent = `อัปเดตถัดไปใน ${nextUpdateTime} วินาที`;
+            }
+        }
+
+        function updateLastUpdateTime() {
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = formatThaiDateTime(now);
+        }
+
+        async function fetchAllDataSilent() {
+            for (let i = 1; i <= 4; i++) {
+                try {
+                    const response = await fetch(sheetUrls[i]);
+                    const text = await response.text();
+                    const jsonText = text.substring(text.indexOf('(') + 1, text.lastIndexOf(')'));
+                    const data = JSON.parse(jsonText);
+                    
+                    if (data.table && data.table.rows) {
+                        sheetData[i].rows = data.table.rows;
+                        sheetData[i].count = data.table.rows.length;
+                        sheetData[i].loaded = true;
+                    }
+                } catch (error) {
+                    console.error(`Error loading sheet ${i}:`, error);
+                }
+            }
+
+            updateCharts();
+            updateStatusTable();
+            updateLastUpdateTime();
+            
+            // Show success notification
+            Swal.fire({
+                icon: 'success',
+                title: 'อัปเดตข้อมูลสำเร็จ',
+                text: 'ข้อมูลได้รับการอัปเดตแล้ว',
+                timer: 2000,
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                background: '#ffffff',
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer)
+                    toast.addEventListener('mouseleave', Swal.resumeTimer)
+                }
+            });
+            
+            startCountdown();
+        }
+
+        function getStatusCount(sheetNum, status) {
+            if (!sheetData[sheetNum].loaded) return 0;
+            return sheetData[sheetNum].rows.filter(row => {
+                const cell = row.c && row.c[7];
+                const value = cell ? (cell.v || '') : '';
+                return value.trim() === status.trim();
+            }).length;
+        }
+
+        function updateCharts() {
+            const statusCounts = statusList.map(status => {
+                return [1, 2, 3, 4].reduce((sum, sheetNum) => sum + getStatusCount(sheetNum, status), 0);
+            });
+
+            const colors = [
+                '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', 
+                '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6'
+            ];
+
+            if (statusChart) statusChart.destroy();
+            if (barChart) barChart.destroy();
+
+            const ctx1 = document.getElementById('statusChart').getContext('2d');
+            statusChart = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: statusList,
+                    datasets: [{
+                        data: statusCounts,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Sarabun', size: 10 },
+                                padding: 8,
+                                usePointStyle: true,
+                                boxWidth: 8
+                            }
+                        }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('barChart').getContext('2d');
+            barChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: statusList.map(s => s.length > 15 ? s.substring(0, 15) + '...' : s),
+                    datasets: [{
+                        label: 'จำนวน',
+                        data: statusCounts,
+                        backgroundColor: colors,
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { font: { family: 'Sarabun', size: 9 }, maxRotation: 45, minRotation: 45 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: { font: { family: 'Sarabun', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateStatusTable() {
+            const tbody = document.getElementById('statusTableBody');
+            const colors = [
+                'bg-blue-50', 'bg-cyan-50', 'bg-emerald-50', 'bg-amber-50',
+                'bg-red-50', 'bg-violet-50', 'bg-pink-50', 'bg-indigo-50', 'bg-teal-50'
+            ];
+
+            let html = '';
+            statusList.forEach((status, index) => {
+                const counts = [1, 2, 3, 4].map(i => getStatusCount(i, status));
+                const total = counts.reduce((a, b) => a + b, 0);
+                const grandTotal = statusList.reduce((sum, s) => {
+                    return sum + [1, 2, 3, 4].reduce((st, i) => st + getStatusCount(i, s), 0);
+                }, 0);
+                const percentage = grandTotal > 0 ? ((total / grandTotal) * 100).toFixed(2) : 0;
+                
+                html += `
+                    <tr class="${colors[index]} hover:bg-emerald-100 transition-colors border-b border-gray-100">
+                        <td class="px-3 py-2 md:px-6 md:py-4">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 md:w-3 md:h-3 rounded-full" style="background-color: ${['#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6'][index]}"></span>
+                                <span class="font-medium text-gray-700 text-xs md:text-sm">${status}</span>
+                            </div>
+                        </td>
+                        ${counts.map(c => `
+                            <td class="px-3 py-2 md:px-6 md:py-4 text-center">
+                                <span class="inline-block min-w-[2rem] md:min-w-[3rem] bg-white rounded-full px-2 py-1 md:px-3 md:py-1 font-semibold text-gray-700 shadow-sm text-xs md:text-sm">${c}</span>
+                            </td>
+                        `).join('')}
+                        <td class="px-3 py-2 md:px-6 md:py-4 text-center">
+                            <span class="inline-block min-w-[2rem] md:min-w-[3rem] bg-emerald-500 text-white rounded-full px-2 py-1 md:px-3 md:py-1 font-bold shadow-sm text-xs md:text-sm">${total}</span>
+                        </td>
+                        <td class="px-3 py-2 md:px-6 md:py-4 text-center">
+                            <span class="inline-block min-w-[3rem] md:min-w-[3.5rem] bg-yellow-100 text-yellow-800 rounded-full px-2 py-1 md:px-3 md:py-1 font-semibold shadow-sm text-xs md:text-sm">${percentage}%</span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            const grandTotals = [1, 2, 3, 4].map(i => 
+                statusList.reduce((sum, status) => sum + getStatusCount(i, status), 0)
+            );
+            const grandTotal = grandTotals.reduce((a, b) => a + b, 0);
+
+            html += `
+                <tr class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold">
+                    <td class="px-3 py-2 md:px-6 md:py-4 rounded-bl-xl text-xs md:text-sm">รวมทั้งหมด</td>
+                    ${grandTotals.map(t => `
+                        <td class="px-3 py-2 md:px-6 md:py-4 text-center text-sm md:text-lg">${t}</td>
+                    `).join('')}
+                    <td class="px-3 py-2 md:px-6 md:py-4 text-center">
+                        <span class="text-lg md:text-2xl">${grandTotal}</span>
+                    </td>
+                    <td class="px-3 py-2 md:px-6 md:py-4 text-center rounded-br-xl">
+                        <span class="text-lg md:text-2xl">100.00%</span>
+                    </td>
+                </tr>
+            `;
+
+            tbody.innerHTML = html;
+        }
+
+        async function onConfigChange(config) {
+            document.getElementById('system-title').textContent = config.system_title || defaultConfig.system_title;
+            document.getElementById('department-name').textContent = config.department_name || defaultConfig.department_name;
+        }
+
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities: (config) => ({
+                    recolorables: [
+                        {
+                            get: () => config.primary_color || defaultConfig.primary_color,
+                            set: (value) => { config.primary_color = value; window.elementSdk.setConfig({ primary_color: value }); }
+                        },
+                        {
+                            get: () => config.secondary_color || defaultConfig.secondary_color,
+                            set: (value) => { config.secondary_color = value; window.elementSdk.setConfig({ secondary_color: value }); }
+                        },
+                        {
+                            get: () => config.text_color || defaultConfig.text_color,
+                            set: (value) => { config.text_color = value; window.elementSdk.setConfig({ text_color: value }); }
+                        }
+                    ],
+                    borderables: [],
+                    fontEditable: undefined,
+                    fontSizeable: undefined
+                }),
+                mapToEditPanelValues: (config) => new Map([
+                    ['system_title', config.system_title || defaultConfig.system_title],
+                    ['department_name', config.department_name || defaultConfig.department_name]
+                ])
+            });
+        }
+
+        // Initial fetch and then auto-fetch every 1 minute
+        fetchAllDataSilent();
+        setInterval(fetchAllDataSilent, 60000);
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d168648628664f5',t:'MTc3MTY3OTg1My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
